@@ -384,6 +384,10 @@ def _page_meta_tags(app, request):
     request_path = request.path
     start_page, path_variables = _path_to_page(request_path.strip("/"))
 
+    query_parameters = _parse_query_string(
+        "?" + request.url.split("?", 1)[1] if "?" in request.url else ""
+    )
+
     image = start_page.get("image", "")
     if image:
         image = app.get_asset_url(image)
@@ -393,11 +397,19 @@ def _page_meta_tags(app, request):
 
     title = start_page.get("title", app.title)
     if callable(title):
-        title = title(**path_variables) if path_variables else title()
+        title = (
+            title(**{**(path_variables or {}), **query_parameters})
+            if path_variables or query_parameters
+            else title()
+        )
 
     description = start_page.get("description", "")
     if callable(description):
-        description = description(**path_variables) if path_variables else description()
+        description = (
+            description(**{**(path_variables or {}), **query_parameters})
+            if path_variables or query_parameters
+            else description()
+        )
 
     return [
         {"name": "description", "content": description},

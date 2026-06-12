@@ -289,3 +289,113 @@ def test_pala007_app_title_discription(dash_duo, clear_pages_state):
     assert dash.page_registry["page1"]["title"] == "Page 1 Title"
     assert dash.page_registry["home"]["description"] == "App Description"
     assert dash.page_registry["page1"]["description"] == "Page 1 Description"
+
+
+def get_app_callable_title_description():
+    app = Dash(__name__, use_pages=True)
+
+    def report_title(metric=None, **kwargs):
+        return f"Report: {metric}" if metric else "Report"
+
+    def report_description(metric=None, **kwargs):
+        return f"Metrics for {metric}" if metric else "Default metrics"
+
+    dash.register_page(
+        "report",
+        path="/report",
+        layout=html.Div("report page", id="text_report"),
+        title=report_title,
+        description=report_description,
+    )
+
+    def detail_title(id=None, tab=None, **kwargs):
+        parts = [f"Detail {id}"]
+        if tab:
+            parts.append(tab)
+        return " - ".join(parts)
+
+    dash.register_page(
+        "detail",
+        path_template="/detail/<id>",
+        layout=lambda id=None, tab=None, **kw: html.Div(
+            f"detail {id} tab={tab}", id="text_detail"
+        ),
+        title=detail_title,
+        description="static detail description",
+    )
+
+    # Page with a plain string title — ensures no regression
+    dash.register_page(
+        "plain",
+        path="/plain",
+        layout=html.Div("plain page", id="text_plain"),
+        title="Plain Title",
+    )
+
+    app.layout = html.Div(
+        [
+            html.Div(
+                [
+                    dcc.Link(page["name"], id=page["id"], href=page["path"])
+                    for page in dash.page_registry.values()
+                ]
+            ),
+            dash.page_container,
+        ]
+    )
+    return app
+
+
+def test_pala008_callable_title_query_params(dash_duo, clear_pages_state):
+    app = get_app_callable_title_description()
+    dash_duo.start_server(app)
+
+    # 1. Navigate to report page with query string — document.title should
+    #    reflect the callable title receiving the query parameter.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/report?metric=latency")
+    dash_duo.wait_for_text_to_equal("#text_report", "report page")
+    until(lambda: dash_duo.driver.title == "Report: latency", timeout=3)
+
+    # 2. Navigate without query string — title callable called with no kwargs.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/report")
+    dash_duo.wait_for_text_to_equal("#text_report", "report page")
+    until(lambda: dash_duo.driver.title == "Report", timeout=3)
+
+    # 3. Path variable + query param combined in callable title.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/detail/42?tab=overview")
+    dash_duo.wait_for_text_to_equal("#text_detail", "detail 42 tab=overview")
+    until(lambda: dash_duo.driver.title == "Detail 42 - overview", timeout=3)
+
+    # 4. Path variable only (no query string) — title callable still works.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/detail/7")
+    dash_duo.wait_for_text_to_equal("#text_detail", "detail 7 tab=None")
+    until(lambda: dash_duo.driver.title == "Detail 7", timeout=3)
+
+    # 5. Plain string title is unaffected.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/plain")
+    dash_duo.wait_for_text_to_equal("#text_plain", "plain page")
+    until(lambda: dash_duo.driver.title == "Plain Title", timeout=3)
+
+    assert dash_duo.get_logs() == [], "browser console should contain no error"
+
+
+def test_pala009_callable_meta_tags_query_params(dash_duo, clear_pages_state):
+    app = get_app_callable_title_description()
+    dash_duo.start_server(app)
+
+    # Server-rendered meta tags should include query parameter values
+    # in callable title and description.
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/report?metric=cpu")
+
+    meta = dash_duo.find_elements("meta")
+    meta_dict = {}
+    for m in meta:
+        name = m.get_attribute("name") or m.get_attribute("property")
+        if name:
+            meta_dict[name] = m.get_attribute("content")
+
+    assert meta_dict.get("description") == "Metrics for cpu"
+    assert meta_dict.get("og:title") == "Report: cpu"
+    assert meta_dict.get("og:description") == "Metrics for cpu"
+    assert meta_dict.get("twitter:title") == "Report: cpu"
+    assert meta_dict.get("twitter:description") == "Metrics for cpu"

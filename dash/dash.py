@@ -2539,7 +2539,7 @@ class Dash(ObsoleteChecker):
                     )
                 if callable(title):
                     title = await execute_async_function(
-                        title, **{**(path_variables or {})}
+                        title, **{**(path_variables or {}), **query_parameters}
                     )
                 return layout, {"title": title}
 
@@ -2616,7 +2616,9 @@ class Dash(ObsoleteChecker):
                         **{**(path_variables or {}), **query_parameters, **states}
                     )
                 if callable(title):
-                    title = title(**(path_variables or {}))
+                    title = title(
+                        **{**(path_variables or {}), **query_parameters}
+                    )
                 return layout, {"title": title}
 
             _validate.check_for_duplicate_pathnames(_pages.PAGE_REGISTRY)
