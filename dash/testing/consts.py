@@ -1,1 +1,2 @@
 SELENIUM_GRID_DEFAULT = "http://localhost:4444/wd/hub"
+WAIT_TIMEOUT_DEFAULT = 10

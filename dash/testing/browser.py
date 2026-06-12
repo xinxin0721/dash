@@ -30,7 +30,7 @@ from dash.testing.wait import (
 )
 from dash.testing.dash_page import DashPageMixin
 from dash.testing.errors import DashAppLoadingError, BrowserError, TestingTimeoutError
-from dash.testing.consts import SELENIUM_GRID_DEFAULT
+from dash.testing.consts import SELENIUM_GRID_DEFAULT, WAIT_TIMEOUT_DEFAULT
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +50,7 @@ class Browser(DashPageMixin):
         percy_run: bool = True,
         percy_finalize: bool = True,
         percy_assets_root: str = "",
-        wait_timeout: int = 10,
+        wait_timeout: int = WAIT_TIMEOUT_DEFAULT,
         pause: bool = False,
     ):
         self._browser = browser.lower()
