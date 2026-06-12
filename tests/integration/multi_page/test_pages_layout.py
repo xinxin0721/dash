@@ -289,3 +289,77 @@ def test_pala007_app_title_discription(dash_duo, clear_pages_state):
     assert dash.page_registry["page1"]["title"] == "Page 1 Title"
     assert dash.page_registry["home"]["description"] == "App Description"
     assert dash.page_registry["page1"]["description"] == "Page 1 Description"
+
+
+def get_app_leading_slash_image():
+    """App where page image is registered with a leading slash."""
+    app = Dash(__name__, use_pages=True)
+
+    dash.register_page(
+        "page_with_leading_slash",
+        layout=html.Div("Leading slash image page", id="text_leading_slash"),
+        path="/leading-slash",
+        image="/social.png",
+        title="Leading Slash Page",
+        description="Page with leading slash image",
+        id="leading_slash",
+    )
+    dash.register_page(
+        "page_with_image_url",
+        layout=html.Div("Explicit image_url page", id="text_image_url"),
+        path="/explicit-url",
+        image="/should_be_ignored.png",
+        image_url="https://example.com/explicit.png",
+        title="Explicit URL Page",
+        description="Page with explicit image_url",
+        id="explicit_url",
+    )
+
+    app.layout = html.Div(
+        [
+            html.Div(
+                [
+                    html.Div(
+                        dcc.Link(
+                            f"{page['name']} - {page['path']}",
+                            id=page["id"],
+                            href=page["path"],
+                        )
+                    )
+                    for page in dash.page_registry.values()
+                ]
+            ),
+            dash.page_container,
+            dcc.Location(id="url", refresh=True),
+        ]
+    )
+    return app
+
+
+def test_pala008_meta_image_leading_slash(dash_duo, clear_pages_state):
+    """Test that page image with leading slash does not produce double slashes."""
+    dash_duo.start_server(get_app_leading_slash_image())
+
+    # Navigate to page with leading slash image
+    dash_duo.wait_for_element("#leading_slash").click()
+    dash_duo.wait_for_text_to_equal("#text_leading_slash", "Leading slash image page")
+
+    # Check that og:image meta tag has no double slashes
+    og_image = dash_duo.find_element(
+        "//meta[@property='og:image']", attribute="XPATH"
+    )
+    image_content = og_image.get_attribute("content")
+    assert image_content == f"{dash_duo.server_url}/assets/social.png"
+    assert "//" not in image_content.split("://", 1)[1], (
+        f"Double slash in image URL: {image_content}"
+    )
+
+    # Navigate to page with explicit image_url - should use the explicit URL, not assets
+    dash_duo.wait_for_element("#explicit_url").click()
+    dash_duo.wait_for_text_to_equal("#text_image_url", "Explicit image_url page")
+
+    og_image = dash_duo.find_element(
+        "//meta[@property='og:image']", attribute="XPATH"
+    )
+    image_content = og_image.get_attribute("content")
+    assert image_content == "https://example.com/explicit.png"

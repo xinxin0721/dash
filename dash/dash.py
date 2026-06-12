@@ -1666,7 +1666,7 @@ class Dash(ObsoleteChecker):
     def _add_assets_resource(self, url_path, file_path):
         res = {"asset_path": url_path, "filepath": file_path}
         if self.config.assets_external_path:
-            res["external_url"] = self.get_asset_url(url_path.lstrip("/"))
+            res["external_url"] = self.get_asset_url(url_path)
         self._assets_files.append(file_path)
         return res
 

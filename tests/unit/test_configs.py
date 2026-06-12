@@ -109,19 +109,56 @@ def test_pathname_prefix_assets(empty_environ, req, expected):
 
 
 @pytest.mark.parametrize(
-    "requests_pathname_prefix, assets_external_path, assets_url_path, expected",
+    "requests_pathname_prefix, assets_external_path, assets_url_path, path, expected",
     [
-        (None, None, "assets", "/assets/reset.css"),
-        ("/app/", None, "assets", "/app/assets/reset.css"),
-        (None, None, "css", "/css/reset.css"),
-        ("/app/", None, "css", "/app/css/reset.css"),
+        # Without leading slash (original behavior)
+        (None, None, "assets", "reset.css", "/assets/reset.css"),
+        ("/app/", None, "assets", "reset.css", "/app/assets/reset.css"),
+        (None, None, "css", "reset.css", "/css/reset.css"),
+        ("/app/", None, "css", "reset.css", "/app/css/reset.css"),
         (
             None,
             "http://external.com/",
             "assets",
+            "reset.css",
             "http://external.com/assets/reset.css",
         ),
-        ("/app/", "http://external.com/", "css", "http://external.com/css/reset.css"),
+        (
+            "/app/",
+            "http://external.com/",
+            "css",
+            "reset.css",
+            "http://external.com/css/reset.css",
+        ),
+        # With leading slash - must not produce double slashes
+        (None, None, "assets", "/reset.css", "/assets/reset.css"),
+        ("/app/", None, "assets", "/reset.css", "/app/assets/reset.css"),
+        (None, None, "css", "/reset.css", "/css/reset.css"),
+        ("/app/", None, "css", "/reset.css", "/app/css/reset.css"),
+        (
+            None,
+            "http://external.com/",
+            "assets",
+            "/reset.css",
+            "http://external.com/assets/reset.css",
+        ),
+        (
+            "/app/",
+            "http://external.com/",
+            "css",
+            "/reset.css",
+            "http://external.com/css/reset.css",
+        ),
+        # Nested path with leading slash
+        (None, None, "assets", "/img/logo.png", "/assets/img/logo.png"),
+        ("/app/", None, "assets", "/img/logo.png", "/app/assets/img/logo.png"),
+        (
+            None,
+            "http://cdn.example.com/",
+            "assets",
+            "/img/logo.png",
+            "http://cdn.example.com/assets/img/logo.png",
+        ),
     ],
 )
 def test_asset_url(
@@ -129,6 +166,7 @@ def test_asset_url(
     requests_pathname_prefix,
     assets_external_path,
     assets_url_path,
+    path,
     expected,
 ):
     app = Dash(
@@ -138,9 +176,15 @@ def test_asset_url(
         assets_url_path=assets_url_path,
     )
 
-    app_path = app.get_asset_url("reset.css")
-    dash_path = get_asset_url("reset.css")
+    app_path = app.get_asset_url(path)
+    dash_path = get_asset_url(path)
     assert app_path == dash_path == expected
+    # Ensure no double slashes in the path portion (after the scheme)
+    if "://" in app_path:
+        path_part = app_path.split("://", 1)[1]
+    else:
+        path_part = app_path
+    assert "//" not in path_part, f"Double slash found in: {app_path}"
 
 
 @pytest.mark.parametrize(
