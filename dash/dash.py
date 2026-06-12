@@ -1694,11 +1694,16 @@ class Dash(ObsoleteChecker):
                 else:
                     base = splitted[0]
 
-            # Check if any level of current path matches ignore path
+            # Normalize to forward slashes for cross-platform matching,
+            # then check both the full relative path and individual segments
+            # so that e.g. ["vendor/legacy"] matches the combined path and
+            # ["legacy"] still matches a directory named "legacy".
+            s_normalized = s.replace("\\", "/")
+            s_parts = [s_normalized] + s_normalized.split("/")
             if s and any(
                 ignore_path_filter.search(x)
                 for ignore_path_filter in ignore_path_filters
-                for x in s.split(os.path.sep)
+                for x in s_parts
             ):
                 pass
             else:
