@@ -123,12 +123,18 @@ def pytest_runtest_makereport(item, call):  # pylint: disable=unused-argument
         return
     rep = outcome.get_result()
 
-    # we only look at actual failing test calls, not setup/teardown
-    if rep.when == "call" and rep.failed and hasattr(item, "funcargs"):
-        for name, fixture in item.funcargs.items():
+    # capture failure screenshots for setup, call, and teardown phases
+    if rep.failed and hasattr(item, "fixturenames"):
+        request = getattr(item, "_request", None)
+        for name in item.fixturenames:
             try:
-                if name in {"dash_duo", "dash_br", "dashr", "dashjl"}:
-                    fixture.take_snapshot(item.name)
+                # item.funcargs may be empty during setup/teardown;
+                # fall back to the fixture request to retrieve the value.
+                fixture = item.funcargs.get(name)
+                if fixture is None and request is not None:
+                    fixture = request.getfixturevalue(name)
+                if fixture is not None and hasattr(fixture, "take_snapshot"):
+                    fixture.take_snapshot(f"{item.name}_{rep.when}")
             except Exception as e:  # pylint: disable=broad-except
                 print(e)
 
