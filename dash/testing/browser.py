@@ -338,20 +338,26 @@ class Browser(DashPageMixin):
         """Explicit wait until the element's class has expected `value` timeout
         if not set, equals to the fixture's `wait_timeout` shortcut to
         `WebDriverWait` with customized `class_to_equal` condition."""
+        method = class_to_equal(
+            selector, classname, timeout or self._wait_timeout
+        )
         return self._wait_for(
-            method=class_to_equal(selector, classname),
+            method=method,
             timeout=timeout,
-            msg=f"classname => {classname} not found within {timeout or self._wait_timeout}s",
+            msg=method.message,
         )
 
     def wait_for_style_to_equal(self, selector, style, val, timeout=None):
         """Explicit wait until the element's style has expected `value` timeout
         if not set, equals to the fixture's `wait_timeout` shortcut to
         `WebDriverWait` with customized `style_to_equal` condition."""
+        method = style_to_equal(
+            selector, style, val, timeout or self._wait_timeout
+        )
         return self._wait_for(
-            method=style_to_equal(selector, style, val),
+            method=method,
             timeout=timeout,
-            msg=f"style val => {style} {val} not found within {timeout or self._wait_timeout}s",
+            msg=method.message,
         )
 
     def wait_for_text_to_equal(self, selector, text, timeout=None):
@@ -376,10 +382,13 @@ class Browser(DashPageMixin):
         shortcut to `WebDriverWait` with customized `contains_class`
         condition.
         """
+        method = contains_class(
+            selector, classname, timeout or self._wait_timeout
+        )
         return self._wait_for(
-            method=contains_class(selector, classname),
+            method=method,
             timeout=timeout,
-            msg=f"classname -> {classname} not found inside element within {timeout or self._wait_timeout}s",
+            msg=method.message,
         )
 
     def wait_for_contains_text(self, selector, text, timeout=None):
