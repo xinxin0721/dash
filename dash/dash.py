@@ -1694,11 +1694,11 @@ class Dash(ObsoleteChecker):
                 else:
                     base = splitted[0]
 
-            # Check if any level of current path matches ignore path
-            if s and any(
-                ignore_path_filter.search(x)
+            # Check if current path matches ignore path (normalized to /)
+            normalized_s = slash_splitter.sub("/", s) if s else ""
+            if normalized_s and any(
+                ignore_path_filter.search(normalized_s)
                 for ignore_path_filter in ignore_path_filters
-                for x in s.split(os.path.sep)
             ):
                 pass
             else:
