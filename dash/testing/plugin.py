@@ -1,8 +1,21 @@
 # pylint: disable=missing-docstring,redefined-outer-name
+import argparse
 from typing import Any
 
 import pytest
 from .consts import SELENIUM_GRID_DEFAULT
+
+
+def _positive_int(value):
+    try:
+        ivalue = int(value)
+    except (ValueError, TypeError):
+        raise argparse.ArgumentTypeError(f"invalid int value: {value!r}")
+    if ivalue <= 0:
+        raise argparse.ArgumentTypeError(
+            f"--dash-wait-timeout must be a positive integer, got {ivalue}"
+        )
+    return ivalue
 
 
 # pylint: disable=too-few-public-methods
@@ -100,6 +113,14 @@ def pytest_addoption(parser):
         help="pause using pdb after opening the test app, so you can interact with it",
     )
 
+    dash.addoption(
+        "--dash-wait-timeout",
+        type=_positive_int,
+        default=10,
+        help="set the default wait timeout (in seconds) "
+        "for dash_duo, dash_br and other browser fixtures (default: 10)",
+    )
+
 
 @pytest.mark.tryfirst
 def pytest_addhooks(pluginmanager):
@@ -182,6 +203,7 @@ def dash_br(request, tmpdir) -> Browser:  # type: ignore[reportInvalidTypeForm]
         percy_assets_root=request.config.getoption("percy_assets"),
         percy_finalize=request.config.getoption("nopercyfinalize"),
         pause=request.config.getoption("pause"),
+        wait_timeout=request.config.getoption("dash_wait_timeout"),
     ) as browser:
         yield browser
 
@@ -199,6 +221,7 @@ def dash_duo(request, dash_thread_server, tmpdir) -> DashComposite:  # type: ign
         percy_assets_root=request.config.getoption("percy_assets"),
         percy_finalize=request.config.getoption("nopercyfinalize"),
         pause=request.config.getoption("pause"),
+        wait_timeout=request.config.getoption("dash_wait_timeout"),
     ) as dc:
         yield dc
 
@@ -216,6 +239,7 @@ def dash_duo_mp(request, dash_multi_process_server, tmpdir) -> DashComposite:  #
         percy_assets_root=request.config.getoption("percy_assets"),
         percy_finalize=request.config.getoption("nopercyfinalize"),
         pause=request.config.getoption("pause"),
+        wait_timeout=request.config.getoption("dash_wait_timeout"),
     ) as dc:
         yield dc
 
@@ -233,6 +257,7 @@ def dashr(request, dashr_server, tmpdir) -> DashRComposite:  # type: ignore[repo
         percy_assets_root=request.config.getoption("percy_assets"),
         percy_finalize=request.config.getoption("nopercyfinalize"),
         pause=request.config.getoption("pause"),
+        wait_timeout=request.config.getoption("dash_wait_timeout"),
     ) as dc:
         yield dc
 
@@ -250,6 +275,7 @@ def dashjl(request, dashjl_server, tmpdir) -> DashJuliaComposite:  # type: ignor
         percy_assets_root=request.config.getoption("percy_assets"),
         percy_finalize=request.config.getoption("nopercyfinalize"),
         pause=request.config.getoption("pause"),
+        wait_timeout=request.config.getoption("dash_wait_timeout"),
     ) as dc:
         yield dc
 
