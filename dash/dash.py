@@ -1670,12 +1670,42 @@ class Dash(ObsoleteChecker):
         self._assets_files.append(file_path)
         return res
 
+    def _is_asset_ignored(self, filepath):
+        """Check if a file should be ignored based on assets_ignore and
+        assets_path_ignore configuration.
+
+        Returns True if the file matches either filter, False otherwise.
+        """
+        ignore_str = self.config.assets_ignore
+        ignore_filter = re.compile(ignore_str) if ignore_str else None
+
+        ignore_path_list = self.config.assets_path_ignore
+        ignore_path_filters = [
+            re.compile(p) for p in (ignore_path_list or []) if p
+        ]
+
+        assets_folder = self.config.assets_folder
+        rel_path = os.path.relpath(filepath, assets_folder).replace("\\", "/")
+        parts = rel_path.split("/")
+        filename = parts[-1]
+        dir_parts = parts[:-1]
+
+        if dir_parts and any(
+            pf.search(segment)
+            for pf in ignore_path_filters
+            for segment in dir_parts
+        ):
+            return True
+
+        if ignore_filter and ignore_filter.search(filename):
+            return True
+
+        return False
+
     def _walk_assets_directory(self):
         walk_dir = self.config.assets_folder
         slash_splitter = re.compile(r"[\\/]+")
-        ignore_str = self.config.assets_ignore
         ignore_path_list = self.config.assets_path_ignore
-        ignore_filter = re.compile(ignore_str) if ignore_str else None
         ignore_path_filters = [
             re.compile(ignore_path)
             for ignore_path in (ignore_path_list or [])
@@ -1702,15 +1732,13 @@ class Dash(ObsoleteChecker):
             ):
                 pass
             else:
-                if ignore_filter:
-                    files_gen = (x for x in files if not ignore_filter.search(x))
-                else:
-                    files_gen = files
-
-                for f in sorted(files_gen):
-                    path = "/".join([base, f]) if base else f
-
+                for f in sorted(files):
                     full = os.path.join(current, f)
+
+                    if self._is_asset_ignored(full):
+                        continue
+
+                    path = "/".join([base, f]) if base else f
 
                     if f.endswith("js"):
                         self.scripts.append_script(
@@ -2204,6 +2232,9 @@ class Dash(ObsoleteChecker):
             _reload.hash = generate_hash()
 
             if self.config.assets_folder in filename:
+                if self._is_asset_ignored(filename):
+                    return
+
                 asset_path = (
                     os.path.relpath(
                         filename,

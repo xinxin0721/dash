@@ -253,3 +253,120 @@ def test_multiple_external_urls_with_attributes():
         {"src": "https://example.com/script1.js", "type": "module"},
         {"src": "https://example.com/script2.js", "type": "module"},
     ]
+
+
+def test_on_assets_change_skips_ignored_files(tmp_path):
+    """_on_assets_change must not add assets_ignore-matched files to
+    changed_assets or register them as CSS/JS resources."""
+    if not hasattr(dcc, "_js_dist"):
+        dcc._js_dist = []  # noqa: W0212
+    if not hasattr(dcc, "__version__"):
+        dcc.__version__ = "1.0.0"
+    if not hasattr(html, "_js_dist"):
+        html._js_dist = []  # noqa: W0212
+
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    drafts_dir = assets_dir / "drafts"
+    drafts_dir.mkdir()
+
+    ignored_css = drafts_dir / "tmp.css"
+    ignored_css.write_text("#x { color: red; }")
+    normal_css = assets_dir / "main.css"
+    normal_css.write_text("#y { color: blue; }")
+
+    app = dash.Dash(
+        __name__,
+        assets_folder=str(assets_dir),
+        assets_ignore="tmp.*",
+    )
+
+    # Ignored file: must NOT appear in changed_assets or _assets_files
+    app._on_assets_change(str(ignored_css), modified=1000, deleted=False)
+    assert len(app._hot_reload.changed_assets) == 0
+    assert str(ignored_css) not in app._assets_files
+
+    # Normal file: MUST appear in changed_assets and _assets_files
+    app._on_assets_change(str(normal_css), modified=1000, deleted=False)
+    assert len(app._hot_reload.changed_assets) == 1
+    assert str(normal_css) in app._assets_files
+
+
+def test_on_assets_change_skips_path_ignored_files(tmp_path):
+    """_on_assets_change must not add assets_path_ignore-matched files
+    to changed_assets."""
+    if not hasattr(dcc, "_js_dist"):
+        dcc._js_dist = []  # noqa: W0212
+    if not hasattr(dcc, "__version__"):
+        dcc.__version__ = "1.0.0"
+    if not hasattr(html, "_js_dist"):
+        html._js_dist = []  # noqa: W0212
+
+    assets_dir = tmp_path / "assets"
+    drafts_dir = assets_dir / "drafts"
+    drafts_dir.mkdir(parents=True)
+
+    ignored_css = drafts_dir / "style.css"
+    ignored_css.write_text("#x {}")
+
+    app = dash.Dash(
+        __name__,
+        assets_folder=str(assets_dir),
+        assets_path_ignore=["drafts"],
+    )
+
+    app._on_assets_change(str(ignored_css), modified=1000, deleted=False)
+    assert len(app._hot_reload.changed_assets) == 0
+    assert str(ignored_css) not in app._assets_files
+
+
+def test_on_assets_change_delete_ignored_is_noop(tmp_path):
+    """Deleting an ignored file must not cause errors or side effects."""
+    if not hasattr(dcc, "_js_dist"):
+        dcc._js_dist = []  # noqa: W0212
+    if not hasattr(dcc, "__version__"):
+        dcc.__version__ = "1.0.0"
+    if not hasattr(html, "_js_dist"):
+        html._js_dist = []  # noqa: W0212
+
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    ignored_css = assets_dir / "tmp.css"
+    ignored_css.write_text("#x {}")
+
+    app = dash.Dash(
+        __name__,
+        assets_folder=str(assets_dir),
+        assets_ignore="tmp.*",
+    )
+
+    app._on_assets_change(str(ignored_css), modified=-1, deleted=True)
+    assert len(app._hot_reload.changed_assets) == 0
+    assert str(ignored_css) not in app._assets_files
+
+
+def test_on_assets_change_non_ignored_still_works(tmp_path):
+    """Non-ignored CSS changes must still enter changed_assets and
+    trigger resource registration."""
+    if not hasattr(dcc, "_js_dist"):
+        dcc._js_dist = []  # noqa: W0212
+    if not hasattr(dcc, "__version__"):
+        dcc.__version__ = "1.0.0"
+    if not hasattr(html, "_js_dist"):
+        html._js_dist = []  # noqa: W0212
+
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    css_file = assets_dir / "style.css"
+    css_file.write_text("body { margin: 0; }")
+
+    app = dash.Dash(
+        __name__,
+        assets_folder=str(assets_dir),
+        assets_ignore="draft.*",
+    )
+
+    app._on_assets_change(str(css_file), modified=1000, deleted=False)
+    assert len(app._hot_reload.changed_assets) == 1
+    assert app._hot_reload.changed_assets[0]["is_css"] is True
+    assert str(css_file) in app._assets_files
