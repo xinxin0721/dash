@@ -1670,22 +1670,34 @@ class Dash(ObsoleteChecker):
         self._assets_files.append(file_path)
         return res
 
+    def _asset_is_ignored(self, filename):
+        """Check if an asset file should be ignored by assets_ignore / assets_path_ignore."""
+        ignore_str = self.config.assets_ignore
+        if ignore_str and re.search(ignore_str, os.path.basename(filename)):
+            return True
+
+        ignore_path_list = self.config.assets_path_ignore
+        if ignore_path_list:
+            rel_dir = os.path.dirname(
+                os.path.relpath(filename, self.config.assets_folder)
+            )
+            if rel_dir and rel_dir != ".":
+                for ignore_path in ignore_path_list:
+                    if ignore_path:
+                        pat = re.compile(ignore_path)
+                        for segment in rel_dir.split(os.path.sep):
+                            if pat.search(segment):
+                                return True
+
+        return False
+
     def _walk_assets_directory(self):
         walk_dir = self.config.assets_folder
         slash_splitter = re.compile(r"[\\/]+")
-        ignore_str = self.config.assets_ignore
-        ignore_path_list = self.config.assets_path_ignore
-        ignore_filter = re.compile(ignore_str) if ignore_str else None
-        ignore_path_filters = [
-            re.compile(ignore_path)
-            for ignore_path in (ignore_path_list or [])
-            if ignore_path
-        ]
 
         for current, _, files in sorted(os.walk(walk_dir)):
             if current == walk_dir:
                 base = ""
-                s = ""
             else:
                 s = current.replace(walk_dir, "").lstrip("\\").lstrip("/")
                 splitted = slash_splitter.split(s)
@@ -1694,32 +1706,22 @@ class Dash(ObsoleteChecker):
                 else:
                     base = splitted[0]
 
-            # Check if any level of current path matches ignore path
-            if s and any(
-                ignore_path_filter.search(x)
-                for ignore_path_filter in ignore_path_filters
-                for x in s.split(os.path.sep)
-            ):
-                pass
-            else:
-                if ignore_filter:
-                    files_gen = (x for x in files if not ignore_filter.search(x))
-                else:
-                    files_gen = files
+            for f in sorted(files):
+                full = os.path.join(current, f)
 
-                for f in sorted(files_gen):
-                    path = "/".join([base, f]) if base else f
+                if self._asset_is_ignored(full):
+                    continue
 
-                    full = os.path.join(current, f)
+                path = "/".join([base, f]) if base else f
 
-                    if f.endswith("js"):
-                        self.scripts.append_script(
-                            self._add_assets_resource(path, full)
-                        )
-                    elif f.endswith("css"):
-                        self.css.append_css(self._add_assets_resource(path, full))  # type: ignore[reportArgumentType]
-                    elif f == "favicon.ico":
-                        self._favicon = path
+                if f.endswith("js"):
+                    self.scripts.append_script(
+                        self._add_assets_resource(path, full)
+                    )
+                elif f.endswith("css"):
+                    self.css.append_css(self._add_assets_resource(path, full))  # type: ignore[reportArgumentType]
+                elif f == "favicon.ico":
+                    self._favicon = path
 
     @staticmethod
     def _invalid_resources_handler(err):
@@ -2198,6 +2200,9 @@ class Dash(ObsoleteChecker):
 
     # noinspection PyProtectedMember
     def _on_assets_change(self, filename, modified, deleted):
+        if self.config.assets_folder in filename and self._asset_is_ignored(filename):
+            return
+
         _reload = self._hot_reload
         with _reload.lock:
             _reload.hard = True
