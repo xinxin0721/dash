@@ -115,6 +115,9 @@ def pytest_addhooks(pluginmanager):
     method(newhooks)
 
 
+_DASH_FIXTURES = frozenset({"dash_duo", "dash_br", "dashr", "dashjl"})
+
+
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
 def pytest_runtest_makereport(item, call):  # pylint: disable=unused-argument
     # execute all other hooks to obtain the report object
@@ -123,12 +126,15 @@ def pytest_runtest_makereport(item, call):  # pylint: disable=unused-argument
         return
     rep = outcome.get_result()
 
-    # we only look at actual failing test calls, not setup/teardown
-    if rep.when == "call" and rep.failed and hasattr(item, "funcargs"):
+    # take a snapshot on failure during setup, call, or teardown
+    if rep.failed and hasattr(item, "funcargs"):
         for name, fixture in item.funcargs.items():
+            if name not in _DASH_FIXTURES:
+                continue
+            if not hasattr(fixture, "take_snapshot"):
+                continue
             try:
-                if name in {"dash_duo", "dash_br", "dashr", "dashjl"}:
-                    fixture.take_snapshot(item.name)
+                fixture.take_snapshot(f"{item.name}_{rep.when}")
             except Exception as e:  # pylint: disable=broad-except
                 print(e)
 
