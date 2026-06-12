@@ -83,9 +83,10 @@ class contains_text:
 
 
 class contains_class:
-    def __init__(self, selector, classname):
+    def __init__(self, selector, classname, timeout=None):
         self.selector = selector
         self.classname = classname
+        self.timeout = timeout
 
     def __call__(self, driver):
         try:
@@ -97,6 +98,15 @@ class contains_class:
             return self.classname in str(classname).split(" ")
         except WebDriverException:
             return False
+
+    def message(self, driver):
+        try:
+            elem = driver.find_element(By.CSS_SELECTOR, self.selector)
+            actual = elem.get_attribute("class")
+            info = f"found classes: {actual}"
+        except WebDriverException:
+            info = f"{self.selector} not found"
+        return f"classname -> {self.classname} not found inside element within {self.timeout}s, {info}"
 
 
 class text_to_equal:
@@ -129,10 +139,11 @@ class text_to_equal:
 
 
 class style_to_equal:
-    def __init__(self, selector, style, val):
+    def __init__(self, selector, style, val, timeout=None):
         self.selector = selector
         self.style = style
         self.val = val
+        self.timeout = timeout
 
     def __call__(self, driver):
         try:
@@ -142,6 +153,15 @@ class style_to_equal:
             return val == self.val
         except WebDriverException:
             return False
+
+    def message(self, driver):
+        try:
+            elem = driver.find_element(By.CSS_SELECTOR, self.selector)
+            actual = elem.value_of_css_property(self.style)
+            info = f"found: {actual}"
+        except WebDriverException:
+            info = f"{self.selector} not found"
+        return f"style {self.style} -> {self.val} not found within {self.timeout}s, {info}"
 
 
 class class_to_equal:
