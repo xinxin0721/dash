@@ -25,7 +25,7 @@ def app_get_asset_url(config, path):
             # Only take the first part of the pathname
             prefix.rstrip("/"),
             config.assets_url_path.lstrip("/"),
-            path,
+            path.lstrip("/"),
         ]
     )
 

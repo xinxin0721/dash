@@ -144,6 +144,66 @@ def test_asset_url(
 
 
 @pytest.mark.parametrize(
+    "req, path, expected",
+    [
+        ("/", "/reset.css", "/assets/reset.css"),
+        ("/requests/", "/reset.css", "/requests/assets/reset.css"),
+        ("/requests/routes/", "/reset.css", "/requests/routes/assets/reset.css"),
+        ("/", "///reset.css", "/assets/reset.css"),
+    ],
+)
+def test_pathname_prefix_assets_leading_slash(empty_environ, req, path, expected):
+    config = AttributeDict(assets_external_path=req, assets_url_path="assets")
+    result = app_get_asset_url(config, path)
+    assert result == expected
+
+
+@pytest.mark.parametrize(
+    "requests_pathname_prefix, assets_external_path, assets_url_path, path, expected",
+    [
+        (None, None, "assets", "/reset.css", "/assets/reset.css"),
+        ("/app/", None, "assets", "/reset.css", "/app/assets/reset.css"),
+        (None, None, "css", "/reset.css", "/css/reset.css"),
+        ("/app/", None, "css", "/reset.css", "/app/css/reset.css"),
+        (
+            None,
+            "http://external.com/",
+            "assets",
+            "/reset.css",
+            "http://external.com/assets/reset.css",
+        ),
+        (
+            "/app/",
+            "http://external.com/",
+            "css",
+            "/reset.css",
+            "http://external.com/css/reset.css",
+        ),
+        (None, None, "assets", "/img/logo.png", "/assets/img/logo.png"),
+        ("/app/", None, "assets", "/img/logo.png", "/app/assets/img/logo.png"),
+    ],
+)
+def test_asset_url_leading_slash(
+    empty_environ,
+    requests_pathname_prefix,
+    assets_external_path,
+    assets_url_path,
+    path,
+    expected,
+):
+    app = Dash(
+        "Dash",
+        requests_pathname_prefix=requests_pathname_prefix,
+        assets_external_path=assets_external_path,
+        assets_url_path=assets_url_path,
+    )
+
+    app_path = app.get_asset_url(path)
+    dash_path = get_asset_url(path)
+    assert app_path == dash_path == expected
+
+
+@pytest.mark.parametrize(
     "requests_pathname_prefix, expected",
     [
         (None, "/page2"),

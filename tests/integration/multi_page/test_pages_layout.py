@@ -169,6 +169,49 @@ def test_pala003_meta_tags_custom(dash_duo, clear_pages_state):
     check_metas(dash_duo, metas_layout1)
 
 
+def test_pala003b_meta_tags_image_leading_slash(dash_duo, clear_pages_state):
+    """Image registered with a leading slash should not produce double slashes in meta tags."""
+    app = Dash(__name__, use_pages=True)
+    dash.register_page(
+        "multi_layout1",
+        layout=html.Div("text for multi_layout1", id="text_multi_layout1"),
+        path="/",
+        title="Supplied Title",
+        description="This is the supplied description",
+        image="/birds.jpeg",
+        id="multi_layout1",
+    )
+    app.layout = html.Div([dash.page_container])
+    dash_duo.start_server(app)
+
+    metas = [
+        {"name": "description", "content": "This is the supplied description"},
+        {"property": "twitter:card", "content": "summary_large_image"},
+        {
+            "property": "twitter:url",
+            "content": f"{dash_duo.server_url}/",
+        },
+        {"property": "twitter:title", "content": "Supplied Title"},
+        {
+            "property": "twitter:description",
+            "content": "This is the supplied description",
+        },
+        {
+            "property": "twitter:image",
+            "content": f"{dash_duo.server_url}/assets/birds.jpeg",
+        },
+        {"property": "og:title", "content": "Supplied Title"},
+        {"property": "og:type", "content": "website"},
+        {"property": "og:description", "content": "This is the supplied description"},
+        {
+            "property": "og:image",
+            "content": f"{dash_duo.server_url}/assets/birds.jpeg",
+        },
+    ]
+
+    check_metas(dash_duo, metas)
+
+
 def test_pala004_no_layout_exception(clear_pages_state):
     error_msg = 'No layout found in module pages_error.no_layout_page\nA variable or a function named "layout" is required.'
 
