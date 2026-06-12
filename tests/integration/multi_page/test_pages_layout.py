@@ -289,3 +289,132 @@ def test_pala007_app_title_discription(dash_duo, clear_pages_state):
     assert dash.page_registry["page1"]["title"] == "Page 1 Title"
     assert dash.page_registry["home"]["description"] == "App Description"
     assert dash.page_registry["page1"]["description"] == "Page 1 Description"
+
+
+def get_callable_title_qs_app():
+    app = Dash(__name__, use_pages=True, pages_folder="")
+
+    def report_title(report_id=None, metric=None, **kwargs):
+        if metric:
+            return f"Report {report_id} - {metric}"
+        return f"Report {report_id}"
+
+    def report_description(report_id=None, metric=None, **kwargs):
+        if metric:
+            return f"Viewing {metric} for report {report_id}"
+        return f"Report {report_id} overview"
+
+    def report_layout(report_id=None, metric=None, **kwargs):
+        return html.Div(f"report:{report_id} metric:{metric}", id="report-info")
+
+    dash.register_page(
+        "report",
+        path_template="/report/<report_id>",
+        title=report_title,
+        description=report_description,
+        layout=report_layout,
+    )
+    dash.register_page(
+        "home",
+        path="/",
+        title="Home Page",
+        layout=html.Div("Home", id="home-content"),
+    )
+
+    app.layout = html.Div([dash.page_container])
+    return app
+
+
+def test_pala008_callable_title_query_string(dash_duo, clear_pages_state):
+    app = get_callable_title_qs_app()
+    dash_duo.start_server(app)
+
+    # Static title - no regression
+    until(lambda: dash_duo.driver.title == "Home Page", timeout=3)
+
+    # Path vars + query params: callable title receives both
+    dash_duo.wait_for_page(
+        url=f"{dash_duo.server_url}/report/42?metric=latency"
+    )
+    dash_duo.wait_for_text_to_equal("#report-info", "report:42 metric:latency")
+    until(lambda: dash_duo.driver.title == "Report 42 - latency", timeout=3)
+
+    # Path vars only (no query string): callable title still works
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/report/42")
+    dash_duo.wait_for_text_to_equal("#report-info", "report:42 metric:None")
+    until(lambda: dash_duo.driver.title == "Report 42", timeout=3)
+
+
+def test_pala009_callable_title_description_query_string_meta(
+    dash_duo, clear_pages_state
+):
+    app = get_callable_title_qs_app()
+    dash_duo.start_server(app)
+
+    # Full page load with query params - verify server-rendered meta tags
+    dash_duo.wait_for_page(
+        url=f"{dash_duo.server_url}/report/42?metric=latency"
+    )
+    check_metas(
+        dash_duo,
+        [
+            {
+                "name": "description",
+                "content": "Viewing latency for report 42",
+            },
+            {"property": "twitter:card", "content": "summary_large_image"},
+            {
+                "property": "twitter:url",
+                "content": f"{dash_duo.server_url}/report/42?metric=latency",
+            },
+            {"property": "twitter:title", "content": "Report 42 - latency"},
+            {
+                "property": "twitter:description",
+                "content": "Viewing latency for report 42",
+            },
+            {
+                "property": "twitter:image",
+                "content": f"{dash_duo.server_url}/assets/app.jpeg",
+            },
+            {"property": "og:title", "content": "Report 42 - latency"},
+            {"property": "og:type", "content": "website"},
+            {
+                "property": "og:description",
+                "content": "Viewing latency for report 42",
+            },
+            {
+                "property": "og:image",
+                "content": f"{dash_duo.server_url}/assets/app.jpeg",
+            },
+        ],
+    )
+
+    # Full page load without query params - meta tags still correct
+    dash_duo.wait_for_page(url=f"{dash_duo.server_url}/report/42")
+    check_metas(
+        dash_duo,
+        [
+            {"name": "description", "content": "Report 42 overview"},
+            {"property": "twitter:card", "content": "summary_large_image"},
+            {
+                "property": "twitter:url",
+                "content": f"{dash_duo.server_url}/report/42",
+            },
+            {"property": "twitter:title", "content": "Report 42"},
+            {
+                "property": "twitter:description",
+                "content": "Report 42 overview",
+            },
+            {
+                "property": "twitter:image",
+                "content": f"{dash_duo.server_url}/assets/app.jpeg",
+            },
+            {"property": "og:title", "content": "Report 42"},
+            {"property": "og:type", "content": "website"},
+            {"property": "og:description", "content": "Report 42 overview"},
+            {
+                "property": "og:image",
+                "content": f"{dash_duo.server_url}/assets/app.jpeg",
+            },
+        ],
+    )
